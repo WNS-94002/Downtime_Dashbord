@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DownTime OS — Machine Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{--bg-base:#0a0b0e;--bg-surface:#111318;--bg-raised:#181c24;--bg-overlay:#1e2330;--bg-hover:#232840;--bd:rgba(255,255,255,0.06);--bd2:rgba(255,255,255,0.1);--bd3:rgba(255,255,255,0.18);--t1:#e8eaf0;--t2:#8892a4;--t3:#4a5268;--ac:#4f7cff;--ac-d:rgba(79,124,255,0.12);--ac-g:rgba(79,124,255,0.35);--gr:#22c87a;--am:#f5a623;--rd:#f05252;--pu:#a855f7;--sw:220px;--th:56px;--fd:'Syne',sans-serif;--fb:'DM Sans',sans-serif;--fm:'DM Mono',monospace;}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{font-family:var(--fb);background:var(--bg-base);color:var(--t1);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+/* SHELL */
+.shell{display:flex;height:100vh;overflow:hidden}
+/* SIDEBAR */
+.sidebar{width:var(--sw);background:var(--bg-surface);border-right:1px solid var(--bd);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;position:relative;z-index:10}
+.sidebar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--ac),transparent);opacity:.6}
+.sb-logo{padding:20px 18px 16px;border-bottom:1px solid var(--bd)}
+.sb-mark{display:flex;align-items:center;gap:10px}
+.sb-icon{width:32px;height:32px;background:var(--ac);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 18px var(--ac-g)}
+.sb-icon svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.sb-name{font-family:var(--fd);font-size:15px;font-weight:700;letter-spacing:-.02em}
+.sb-sub{font-size:10px;color:var(--t3);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
+.sb-sec{padding:16px 12px 6px}
+.sb-sec-lbl{font-size:9.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding:0 6px;margin-bottom:6px}
+.sb-nav{display:flex;flex-direction:column;gap:2px}
+.sb-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer;border:none;background:transparent;color:var(--t2);font-size:13px;font-family:var(--fb);font-weight:400;text-align:left;width:100%;transition:all .15s;position:relative}
+.sb-item:hover{background:var(--bg-hover);color:var(--t1)}
+.sb-item.active{background:var(--ac-d);color:var(--ac);font-weight:500}
+.sb-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60%;background:var(--ac);border-radius:0 2px 2px 0}
+.sb-item svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.sb-badge{margin-left:auto;font-size:10px;font-family:var(--fm);background:var(--bg-overlay);color:var(--t3);padding:1px 6px;border-radius:20px}
+.sb-item.active .sb-badge{background:var(--ac-d);color:var(--ac)}
+.sb-mdot{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+.sb-div{height:1px;background:var(--bd);margin:8px 12px}
+.sb-foot{margin-top:auto;padding:14px 12px;border-top:1px solid var(--bd)}
+.sb-live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--t3)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--gr);box-shadow:0 0 6px var(--gr);animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+/* TOPBAR */
+.topbar{height:var(--th);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:12px;padding:0 24px;flex-shrink:0;background:var(--bg-surface)}
+.tb-bc{display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:13px}
+.tb-sep{color:var(--t3)}
+.tb-cur{font-weight:600}
+.tb-par{color:var(--t3)}
+.tb-sp{flex:1}
+.tb-f{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.chip{display:flex;align-items:center;gap:5px;background:var(--bg-raised);border:1px solid var(--bd2);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--t2);white-space:nowrap}
+.chip svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.chip select,.chip input[type=date]{background:transparent;border:none;outline:none;font-size:12px;color:var(--t1);font-family:var(--fb);cursor:pointer;padding:0}
+.chip input[type=date]{width:104px;color-scheme:dark}
+.vsep{width:1px;height:18px;background:var(--bd)}
+.dlbl{font-size:11px;color:var(--t3);white-space:nowrap}
+.pb-lbl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.pb{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--bd2);background:var(--bg-raised);color:var(--t2);transition:all .15s;font-family:var(--fb);white-space:nowrap}
+.pb:hover{border-color:var(--bd3);color:var(--t1);background:var(--bg-overlay)}
+.pb svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pb.bw{border-color:rgba(168,85,247,.4);color:#a855f7}.pb.bw:hover{background:rgba(168,85,247,.1)}
+.pb.cr{border-color:rgba(240,82,82,.4);color:#f05252}.pb.cr:hover{background:rgba(240,82,82,.1)}
+.pb.sys{border-color:rgba(79,124,255,.4);color:#4f7cff}.pb.sys:hover{background:rgba(79,124,255,.1)}
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:24px}
+.content::-webkit-scrollbar{width:5px}.content::-webkit-scrollbar-track{background:transparent}.content::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px}
+/* KPI */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:20px}
+.kc{background:var(--bg-surface);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;transition:border-color .2s,transform .15s}
+.kc:hover{border-color:var(--bd2);transform:translateY(-1px)}
+.kc::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.02) 0%,transparent 60%);pointer-events:none}
+.kc-stripe{position:absolute;left:0;top:0;bottom:0;width:2.5px}
+.kc-lbl{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);margin-bottom:6px;font-weight:500}
+.kc-num{font-family:var(--fd);font-size:24px;font-weight:700;line-height:1}
+.kc-unit{font-size:10px;color:var(--t3);margin-top:4px;font-family:var(--fm)}
+.kc-bt{height:2px;background:var(--bd);border-radius:2px;margin-top:10px}
+.kc-bf{height:2px;border-radius:2px;transition:width .6s ease}
+/* PANELS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.g2{grid-template-columns:1fr}}
+.panel{background:var(--bg-surface);border:1px solid var(--bd);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden}
+.pf{margin-bottom:14px}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap}
+.pt{font-family:var(--fd);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t3)}
+.pbadge{font-size:10px;font-family:var(--fm);background:var(--bg-overlay);color:var(--t3);padding:2px 8px;border-radius:20px;border:1px solid var(--bd)}
+.cw{position:relative;width:100%}
+/* LEGEND */
+.leg{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--t2)}
+.lsq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+/* TABLE */
+.ts{overflow-x:auto}
+.dt{width:100%;border-collapse:collapse;font-size:12px}
+.dt thead th{padding:8px 12px;text-align:left;white-space:nowrap;font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);border-bottom:1px solid var(--bd);font-family:var(--fd)}
+.dt tbody td{padding:9px 12px;border-bottom:1px solid var(--bd);color:var(--t1);vertical-align:middle}
+.dt tbody tr:last-child td{border-bottom:none}
+.dt tbody tr{transition:background .12s}
+.dt tbody tr:hover td{background:var(--bg-hover)}
+.nr{text-align:right;font-family:var(--fm);font-size:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;font-family:var(--fm)}
+.bt{background:var(--bd);border-radius:3px;height:4px;margin-top:4px}
+.bf{height:4px;border-radius:3px}
+/* TOP5 */
+.t5g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:14px}
+.t5c{background:var(--bg-surface);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.t5h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--bd);background:var(--bg-raised)}
+.t5dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.t5n{font-family:var(--fd);font-size:12px;font-weight:600;letter-spacing:-.01em}
+.t5tot{margin-left:auto;font-family:var(--fm);font-size:11px;color:var(--t3)}
+.t5r{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid var(--bd);transition:background .1s}
+.t5r:last-child{border-bottom:none}
+.t5r:hover{background:var(--bg-hover)}
+.t5rk{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;font-family:var(--fm)}
+.t5b{flex:1;min-width:0}
+.t5d{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t5m{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.t5dt{font-size:10px;color:var(--t3);font-family:var(--fm)}
+.t5tp{display:inline-block;padding:1px 6px;border-radius:20px;font-size:9.5px;font-weight:600;font-family:var(--fm)}
+.t5pg{height:2px;background:var(--bd);border-radius:2px;margin-top:6px}
+.t5pf{height:2px;border-radius:2px}
+.t5s{font-family:var(--fm);font-size:13px;font-weight:600;flex-shrink:0;text-align:right;margin-top:1px}
+.t5su{font-size:9px;font-weight:400;opacity:.6}
+.mbdg{padding:1px 6px;border-radius:20px;font-size:9px;font-weight:600;background:rgba(168,85,247,.15);color:#a855f7;font-family:var(--fm)}
+.nd{padding:2rem;text-align:center;font-size:12px;color:var(--t3);font-style:italic}
+/* MA CARDS */
+.mas{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.mac{background:var(--bg-surface);border:1px solid var(--bd);border-radius:10px;padding:14px 12px;text-align:center;transition:border-color .15s,transform .15s}
+.mac:hover{border-color:var(--bd2);transform:translateY(-1px)}
+.mal{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);font-weight:600;margin-bottom:8px;font-family:var(--fd)}
+.mav{font-family:var(--fd);font-size:26px;font-weight:800;line-height:1}
+.mas2{font-size:9px;color:var(--t3);margin-top:4px;font-family:var(--fm);letter-spacing:.05em}
+/* INFO */
+.ib{background:var(--bg-raised);border:1px solid var(--bd);border-left:3px solid var(--ac);border-radius:10px;padding:10px 14px;font-size:11px;color:var(--t2);margin-bottom:16px;line-height:1.7}
+.ib strong{color:var(--t1);font-family:var(--fm)}
+/* SEC HDR */
+.sh{font-family:var(--fd);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+.sh::after{content:'';flex:1;height:1px;background:var(--bd)}
+/* INLINE FILTER */
+.ifc{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.ifl{font-size:11px;color:var(--t3)}
+.ic{display:flex;align-items:center;gap:5px;background:var(--bg-raised);border:1px solid var(--bd2);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--t2)}
+.ic svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.ic select{background:transparent;border:none;outline:none;font-size:12px;color:var(--t1);font-family:var(--fb);cursor:pointer;padding:0}
+.ftag{font-size:10.5px;color:var(--t3);font-family:var(--fm)}
+.ftag strong{color:var(--t1)}
+/* SPLASH / ERR */
+.splash{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px}
+.spin{width:48px;height:48px;border:2px solid var(--bd2);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.stxt{font-family:var(--fm);font-size:12px;color:var(--t3)}
+.err{background:rgba(240,82,82,.08);border:1px solid rgba(240,82,82,.3);border-radius:14px;padding:20px 24px;margin:24px;font-size:13px;color:#f05252;line-height:1.6}
+/* PRINT */
+@media print{
+@page{size:A4 portrait;margin:10mm 12mm}
+body{background:#fff !important;color:#000 !important;padding:0;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.shell>*:not(#prh){display:none !important}
+#prh{display:block !important;width:100%}
+.rmp{page-break-after:always;page-break-inside:avoid;display:flex;flex-direction:column;min-height:257mm;box-sizing:border-box}
+.rmp:last-child{page-break-after:auto}
+.rph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6pt;padding-bottom:5pt;border-bottom:2pt solid var(--rc,#185fa5)}
+.rph-t{font-size:14pt;font-weight:700;font-family:'Syne',sans-serif}
+.rph-s{font-size:8pt;color:#555 !important;margin-top:2pt}
+.rph-m{font-size:7.5pt;color:#555 !important;text-align:right;line-height:1.6}
+.rkb{display:flex;gap:6pt;margin-bottom:6pt}
+.rkx{flex:1;border:0.5pt solid #ddd;border-radius:3pt;padding:4pt 6pt;min-width:0;border-left:2pt solid var(--rc,#ccc) !important}
+.rkx.ma{border-left-width:3pt !important;background:#f0f7ff !important}
+.rkl{font-size:6.5pt;color:#666 !important;text-transform:uppercase;letter-spacing:.04em;margin-bottom:1pt}
+.rkv{font-size:13pt;font-weight:700;line-height:1.1}
+.rku{font-size:6.5pt;color:#777 !important;margin-top:1pt}
+.rs{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:6pt 0 4pt;padding-bottom:2pt;border-bottom:0.5pt solid var(--rc,#ccc) !important;color:#333 !important}
+.rtb{width:100%;border-collapse:collapse;font-size:7.5pt}
+.rtb th{background:#f4f4f4 !important;color:#222 !important;padding:3pt 5pt;border:0.5pt solid #ccc;font-size:7pt;font-weight:700;text-align:left;white-space:nowrap}
+.rtb td{padding:2.5pt 5pt;border:0.5pt solid #e0e0e0;vertical-align:middle}
+.rtb tr:nth-child(even) td{background:#fafafa !important}
+.rtb .rn{text-align:right;font-variant-numeric:tabular-nums}
+.rtb .rb{font-weight:700}
+.rtb .rg{color:#0f6e56 !important;font-weight:700}
+.rtb .ry{color:#854f0b !important;font-weight:700}
+.rtb .rr{color:#a32d2d !important;font-weight:700}
+.rsp{flex:1;min-height:4pt}
+.rsgb{margin-top:6pt;border-top:0.5pt solid #bbb;padding-top:4pt;display:grid;grid-template-columns:1fr 1fr;gap:16pt}
+.rsb{text-align:center}
+.rsr{font-size:7.5pt;font-weight:700;color:#222 !important;margin-bottom:14pt}
+.rsl{border-bottom:0.5pt solid #555;margin-bottom:3pt}
+.rsd{font-size:7pt;color:#555 !important;line-height:1.5}
+.rwrap{margin-bottom:6pt;overflow:hidden}
+}
+#prh{display:none}
+</style></head>
+<body>
+<div class="shell">
+<nav class="sidebar">
+  <div class="sb-logo"><div class="sb-mark"><div class="sb-icon"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="9" height="9" rx="1.5"/><rect x="13" y="2" width="9" height="9" rx="1.5"/><rect x="2" y="13" width="9" height="9" rx="1.5"/><rect x="13" y="13" width="9" height="9" rx="1.5"/></svg></div><div><div class="sb-name">DownTime OS</div><div class="sb-sub">Analytics</div></div></div></div>
+  <div class="sb-sec"><div class="sb-sec-lbl">Analytics</div><div class="sb-nav">
+    <button class="sb-item active" onclick="switchView('overview')" id="nav-ov"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Overview<span class="sb-badge" id="bov">–</span></button>
+    <button class="sb-item" onclick="switchView('mttr')" id="nav-mt"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>MTTR / MTBF</button>
+  </div></div>
+  <div class="sb-div"></div>
+  <div class="sb-sec"><div class="sb-sec-lbl">Machines</div><div class="sb-nav" id="mnav"></div></div>
+  <div class="sb-foot"><div class="sb-live"><span class="live-dot"></span>Live · Google Sheets</div></div>
+</nav>
+<div class="main">
+  <div class="topbar">
+    <div class="tb-bc"><span class="tb-par">DownTime OS</span><span class="tb-sep">/</span><span class="tb-cur" id="bcc">Overview</span></div>
+    <div class="tb-sp"></div>
+    <div class="tb-f">
+      <span class="dlbl">ช่วงวันที่</span>
+      <div class="chip"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="df"></div>
+      <span style="font-size:11px;color:var(--t3)">—</span>
+      <div class="chip"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input type="date" id="dt"></div>
+      <div id="ovf" style="display:flex;align-items:center;gap:8px">
+        <div class="vsep"></div>
+        <div class="chip"><svg viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><select id="sty"><option value="all">All Types</option></select></div>
+      </div>
+      <div class="vsep"></div>
+      <span class="pb-lbl">PDF</span>
+      <button class="pb bw" onclick="printReport('bw')"><svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>BW</button>
+      <button class="pb cr" onclick="printReport('cr')"><svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>CR</button>
+      <button class="pb sys" onclick="printReport('sys')"><svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>SYS</button>
+    </div>
+  </div>
+  <div class="content" id="ct"><div class="splash"><div class="spin"></div><div class="stxt">กำลังโหลดข้อมูล...</div></div></div>
+</div>
+<div id="prh"></div>
+</div>
+<script>
+const SID='1ygTva5iEXjhi-LKMIJAF5909xux1wmSVKCWuZbFDrZA',GID='103270503';
+const CSV=`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=${GID}`;
+const HRS=24;
+const FT={'System':['OPT','ME','EE'],'Spreader':['ME','EE'],'Crusher #1':['ME','EE'],'Crusher #2':['ME','EE'],'Crusher #3':['ME','EE'],'Bucket Wheel #1':['ME','EE'],'Bucket Wheel #2':['ME','EE']};
+const PG={bw:{label:'Bucket Wheel Excavator',machines:['Bucket Wheel #1','Bucket Wheel #2'],color:'#a855f7',failTypes:['ME','EE']},cr:{label:'Crusher',machines:['Crusher #1','Crusher #2'],color:'#f05252',failTypes:['ME','EE']},sys:{label:'System',machines:['System'],color:'#4f7cff',failTypes:['OPT','ME','EE']}};
+const MS=['System','Spreader','Crusher #1','Crusher #2','Crusher #3','Bucket Wheel #1','Bucket Wheel #2'];
+const MSH=['Sys','SPD','CR1','CR2','CR3','BW1','BW2'];
+const MA={'system':'System','spreader':'Spreader','crusher #1':'Crusher #1','crusher#1':'Crusher #1','crusher #2':'Crusher #2','crusher#2':'Crusher #2','crusher #3':'Crusher #3','crusher#3':'Crusher #3','bucket wheel #1':'Bucket Wheel #1','bucket wheel#1':'Bucket Wheel #1','bucket wheel #2':'Bucket Wheel #2','bucket wheel#2':'Bucket Wheel #2'};
+const TO=['Plan','ME','EE','OPT','Uncontrol'];
+const TC={'Plan':'#4f7cff','ME':'#f05252','EE':'#f5a623','OPT':'#22c87a','Uncontrol':'#a855f7'};
+const MC=['#4f7cff','#f05252','#f5a623','#22c87a','#a855f7','#f97316','#ec4899'];
+const DP=[[],[8,4],[4,4],[2,4],[8,4,2,4],[6,2],[4,2,2,2]];
+const TM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+let aM=[],ch={},cV='overview',sM=MS[0],dF=null,dT=null;
+const GC='rgba(255,255,255,0.05)',TC2='#4a5268';
+function nM(l){return l?MA[l.trim().toLowerCase()]||null:null}
+function pT(s){if(!s)return null;const m=s.trim().match(/^(\d{1,2}):(\d{2})$/);return m?+m[1]*60+ +m[2]:null}
+function pR(row){const mc=nM(row['Location']);if(!mc)return null;const sm=parseFloat(row['SMU']);if(isNaN(sm)||sm<=0)return null;const r=row['Date'];let d=null;if(r){const p=r.split('/');if(p.length===3)d=new Date(+p[2],+p[1]-1,+p[0])}const s=pT(row['Start']),f=pT(row['Finish']);let as=null,af=null;if(d&&s!==null&&f!==null){const b=d.getTime()/60000;as=b+s;af=b+f+(f<=s?1440:0)}return{date:d,machine:mc,smu:sm,type:(row['Type']||'').trim()||'Other',detail:(row['Detail']||'').trim(),absStart:as,absFinish:af,mergedCount:1}}
+function nD(d){return(d||'').toLowerCase().replace(/\s+/g,' ').trim()}
+function mC(records){const so=[...records].sort((a,b)=>{if(a.machine!==b.machine)return a.machine.localeCompare(b.machine);return(a.absStart||0)-(b.absStart||0)});const mg=[];for(const r of so){if(!r.absStart||!r.absFinish){mg.push({...r});continue}let f=false;for(let i=mg.length-1;i>=0;i--){const m=mg[i];if(m.machine!==r.machine)break;if(!m.absFinish)continue;if(m.absFinish===r.absStart&&m.type===r.type&&nD(m.detail)===nD(r.detail)){m.absFinish=r.absFinish;m.smu=parseFloat((m.smu+r.smu).toFixed(4));m.mergedCount++;f=true;break}}if(!f)mg.push({...r})}return mg}
+function dK(d){return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'?'}
+function mK(d){return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`:'?'}
+function mL(k){if(k==='?')return'?';const[y,m]=k.split('-');return`${TM[+m-1]} ${y}`}
+function fD(d){return d?`${d.getDate()} ${TM[d.getMonth()]} ${d.getFullYear()}`:''}
+function sD(d){return d?`${d.getDate()}/${d.getMonth()+1}`:''}
+function tI(d){return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:''}
+function iR(r){if(!r.date)return false;if(dF&&r.date<dF)return false;if(dT&&r.date>dT)return false;return true}
+function flt(data,ty){return data.filter(r=>iR(r)&&(ty==='all'||r.type===ty))}
+function rd(){return aM.filter(iR)}
+function sS(a){return a.reduce((s,r)=>s+r.smu,0)}
+function dc(id){if(ch[id]){ch[id].destroy();delete ch[id]}}
+function iF(m,t){return(FT[m]||['ME','EE']).includes(t)}
+function aC(a){return a>=95?'#22c87a':a>=80?'#f5a623':'#f05252'}
+function mTC(v){return v<=2?'#22c87a':v<=6?'#f5a623':'#f05252'}
+function mBC(v){return v>=18?'#22c87a':v>=10?'#f5a623':'#f05252'}
+function gT(){return document.getElementById('sty')?.value||'all'}
+function cMT(data){
+  const bmd={};MS.forEach(m=>bmd[m]={});
+  data.forEach(r=>{const dk=dK(r.date);if(!bmd[r.machine])return;if(!bmd[r.machine][dk])bmd[r.machine][dk]={allSMU:0,failSMU:0,failEvents:0,date:r.date};bmd[r.machine][dk].allSMU+=r.smu;if(iF(r.machine,r.type)){bmd[r.machine][dk].failSMU+=r.smu;bmd[r.machine][dk].failEvents+=1}});
+  const daily={};
+  MS.forEach(m=>{daily[m]=Object.entries(bmd[m]).map(([dk,v])=>{const dt=Math.min(v.failSMU,HRS),up=Math.max(HRS-dt,0),mttr=v.failEvents>0?dt/v.failEvents:0,mtbf=v.failEvents>0?up/v.failEvents:HRS,ma=mttr+mtbf>0?(mtbf/(mtbf+mttr))*100:100;return{dk,date:v.date,allSMU:v.allSMU,failSMU:dt,events:v.failEvents,uptime:up,mttr,mtbf,ma}}).sort((a,b)=>a.dk.localeCompare(b.dk))});
+  const summary={};
+  MS.forEach(m=>{const rows=daily[m].filter(r=>r.events>0);if(!rows.length){summary[m]={totalFailDT:0,totalUptime:0,totalEvents:0,totalDays:0,mttr:0,mtbf:HRS,ma:100};return}const tDT=rows.reduce((s,r)=>s+r.failSMU,0),tEv=rows.reduce((s,r)=>s+r.events,0),tD=rows.length,tUp=Math.max(tD*HRS-tDT,0),mttr=tEv>0?tDT/tEv:0,mtbf=tEv>0?tUp/tEv:HRS,ma=mttr+mtbf>0?(mtbf/(mtbf+mttr))*100:100;summary[m]={totalFailDT:tDT,totalUptime:tUp,totalEvents:tEv,totalDays:tD,mttr,mtbf,ma}});
+  return{daily,summary};
+}
+function cGMA(data,machines,failTypes){
+  const by={};data.filter(r=>machines.includes(r.machine)).forEach(r=>{const dk=dK(r.date);if(!by[dk])by[dk]={failSMU:0,failEvents:0};if(failTypes.includes(r.type)){by[dk].failSMU+=r.smu;by[dk].failEvents+=1}});
+  const rows=Object.values(by).filter(v=>v.failEvents>0);if(!rows.length)return{mttr:0,mtbf:HRS,ma:100,totalDays:0,totalEvents:0,totalFailDT:0,totalUptime:0};
+  const tDT=rows.reduce((s,r)=>s+Math.min(r.failSMU,HRS),0),tEv=rows.reduce((s,r)=>s+r.failEvents,0),tD=rows.length,tUp=Math.max(tD*HRS-tDT,0),mttr=tEv>0?tDT/tEv:0,mtbf=tEv>0?tUp/tEv:HRS,ma=mttr+mtbf>0?(mtbf/(mtbf+mttr))*100:100;
+  return{mttr,mtbf,ma,totalDays:tD,totalEvents:tEv,totalFailDT:tDT,totalUptime:tUp};
+}
+function t5H(machine,fd,color){
+  const items=fd.filter(r=>r.machine===machine).sort((a,b)=>b.smu-a.smu).slice(0,5),total=sS(fd.filter(r=>r.machine===machine)),mx=items[0]?.smu||1;
+  if(!items.length)return`<div class="t5c"><div class="t5h"><span class="t5dot" style="background:${color}"></span><span class="t5n">${machine}</span></div><div class="nd">ไม่มีข้อมูล</div></div>`;
+  return`<div class="t5c"><div class="t5h"><span class="t5dot" style="background:${color}"></span><span class="t5n">${machine}</span><span class="t5tot">${total.toFixed(1)} h</span></div>${items.map((r,i)=>{const rb=['rgba(79,124,255,.2)','rgba(79,124,255,.14)','rgba(79,124,255,.09)','rgba(79,124,255,.05)','rgba(79,124,255,.03)'],rt=['#4f7cff','#7099ff','#93b0ff','#b8cbff','#6b7ea0'];return`<div class="t5r"><div class="t5rk" style="background:${rb[i]};color:${rt[i]}">${i+1}</div><div class="t5b"><div class="t5d" title="${r.detail}">${r.detail||'—'}</div><div class="t5m"><span class="t5dt">${fD(r.date)}</span><span class="t5tp" style="background:${(TC[r.type]||'#888')}22;color:${TC[r.type]||'#888'}">${r.type}</span>${r.mergedCount>1?`<span class="mbdg">×${r.mergedCount}</span>`:''}</div><div class="t5pg"><div class="t5pf" style="width:${(r.smu/mx*100).toFixed(1)}%;background:${color}"></div></div></div><div class="t5s" style="color:${color}">${r.smu.toFixed(1)}<span class="t5su"> h</span></div></div>`}).join('')}</div>`;
+}
+function rOV(){
+  const ty=gT(),fd=flt(aM,ty),total=sS(fd);
+  const by={};MS.forEach(m=>by[m]=0);fd.forEach(r=>{if(by[r.machine]!==undefined)by[r.machine]+=r.smu});
+  const byt={};TO.forEach(t=>byt[t]=0);fd.forEach(r=>{if(byt[r.type]!==undefined)byt[r.type]+=r.smu});
+  const rdd=rd(),months=[...new Set(rdd.map(r=>mK(r.date)).filter(k=>k!=='?'))].sort();
+  const maxV=Math.max(...Object.values(by),1);
+  const mmd={};MS.forEach(m=>{mmd[m]={};months.forEach(k=>mmd[m][k]=0)});
+  rdd.filter(r=>ty==='all'||r.type===ty).forEach(r=>{const k=mK(r.date);if(mmd[r.machine]&&k!=='?')mmd[r.machine][k]+=r.smu});
+  const tl=TO.filter(t=>byt[t]>0),tv=tl.map(t=>byt[t]),tc2=tl.map(t=>TC[t]||'#888');
+  document.getElementById('bov').textContent=total.toFixed(0)+' h';
+  document.getElementById('ct').innerHTML=`
+    <div class="kpi-strip"><div class="kc"><div class="kc-stripe" style="background:linear-gradient(180deg,#4f7cff,transparent)"></div><div class="kc-lbl">Total Downtime</div><div class="kc-num">${total.toFixed(1)}</div><div class="kc-unit">hours</div></div>${MS.map((m,i)=>`<div class="kc"><div class="kc-stripe" style="background:${MC[i]}"></div><div class="kc-lbl">${MSH[i]}</div><div class="kc-num">${by[m].toFixed(1)}</div><div class="kc-unit">hours</div><div class="kc-bt"><div class="kc-bf" style="width:${maxV>0?(by[m]/maxV*100).toFixed(1):0}%;background:${MC[i]}"></div></div></div>`).join('')}</div>
+    <div class="g2"><div class="panel"><div class="ph"><span class="pt">Downtime by Machine</span></div><div class="cw" style="height:240px"><canvas id="cbar" role="img" aria-label="bar">bar</canvas></div></div><div class="panel"><div class="ph"><span class="pt">By Type</span><div class="leg" id="legt" style="margin:0"></div></div><div class="cw" style="height:200px"><canvas id="cdn" role="img" aria-label="donut">donut</canvas></div></div></div>
+    <div class="panel pf"><div class="ph"><span class="pt">Monthly Trend</span><div class="leg" id="legl" style="margin:0"></div></div><div class="cw" style="height:200px"><canvas id="cln" role="img" aria-label="line">line</canvas></div></div>
+    <div class="panel pf"><div class="ph"><span class="pt">Machine × Type Summary</span><span class="pbadge">ชั่วโมง</span></div><div class="ts"><table class="dt"><thead><tr><th>Machine</th>${TO.map(t=>`<th><span class="pill" style="background:${TC[t]}22;color:${TC[t]}">${t}</span></th>`).join('')}<th class="nr">Total</th><th style="min-width:90px">Share</th></tr></thead><tbody>${MS.map((m,i)=>{const bt={};TO.forEach(t=>bt[t]=0);fd.filter(r=>r.machine===m).forEach(r=>{if(bt[r.type]!==undefined)bt[r.type]+=r.smu});const tot=Object.values(bt).reduce((a,b)=>a+b,0),pct=total>0?tot/total*100:0;return`<tr><td><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${MC[i]};margin-right:8px;vertical-align:middle"></span><span style="font-weight:500">${m}</span></td>${TO.map(t=>`<td class="nr" style="color:${bt[t]>0?'var(--t1)':'var(--t3)'}">${bt[t]>0?bt[t].toFixed(1):'—'}</td>`).join('')}<td class="nr" style="font-weight:600">${tot.toFixed(1)}</td><td><div style="font-size:10px;color:var(--t3);font-family:var(--fm)">${pct.toFixed(1)}%</div><div class="bt"><div class="bf" style="width:${pct.toFixed(1)}%;background:${MC[i]}"></div></div></td></tr>`}).join('')}</tbody></table></div></div>
+    <div class="sh">Top 5 Downtime Events per Machine</div>
+    <div class="t5g">${MS.map((m,i)=>t5H(m,fd,MC[i])).join('')}</div>`;
+  ['cbar','cdn','cln'].forEach(dc);
+  ch['cbar']=new Chart(document.getElementById('cbar'),{type:'bar',data:{labels:MSH,datasets:[{data:MS.map(m=>+by[m].toFixed(2)),backgroundColor:MC.map(c=>c+'bb'),borderColor:MC,borderWidth:1,borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y.toFixed(1)} h`,title:c=>[MS[c[0].dataIndex]]}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:11}}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:11},callback:v=>v.toFixed(0)}}}}});
+  document.getElementById('legt').innerHTML=tl.map((t,i)=>`<span class="li"><span class="lsq" style="background:${tc2[i]}"></span>${t} ${((tv[i]/tv.reduce((a,b)=>a+b,1))*100).toFixed(0)}%</span>`).join('');
+  ch['cdn']=new Chart(document.getElementById('cdn'),{type:'doughnut',data:{labels:tl,datasets:[{data:tv.map(v=>+v.toFixed(2)),backgroundColor:tc2.map(c=>c+'bb'),borderColor:tc2,borderWidth:1,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.toFixed(1)} h`}}},cutout:'62%'}});
+  document.getElementById('legl').innerHTML=MS.map((m,i)=>`<span class="li"><span class="lsq" style="background:${MC[i]}"></span>${MSH[i]}</span>`).join('');
+  ch['cln']=new Chart(document.getElementById('cln'),{type:'line',data:{labels:months.map(mL),datasets:MS.map((m,i)=>({label:m,data:months.map(k=>+(mmd[m][k]||0).toFixed(2)),borderColor:MC[i],backgroundColor:MC[i]+'18',borderWidth:2,borderDash:DP[i],pointRadius:3,pointBackgroundColor:MC[i],tension:0.35,fill:false}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(1)} h`}}},scales:{x:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:11},maxRotation:45,autoSkip:months.length>6}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:11},callback:v=>v.toFixed(0)}}}}});
+}
+function rMT(){
+  const rdd=rd(),{daily,summary}=cMT(rdd),dm=daily[sM]||[],mc=MC[MS.indexOf(sM)]||'#4f7cff',ft=FT[sM]||['ME','EE'];
+  document.getElementById('ct').innerHTML=`
+    <div class="ib"><strong>MA%</strong>=MTBF÷(MTBF+MTTR)×100 · <strong>MTTR</strong>=FailDT÷Events · <strong>MTBF</strong>=Uptime÷Events · Base=24h/day · BW/CR=<strong>ME,EE</strong> · Sys=<strong>OPT,ME,EE</strong></div>
+    <div class="sh" style="margin-top:0">Machine Availability %</div>
+    <div class="mas">${MS.map((m,i)=>{const s=summary[m],ma=s?s.ma:100;return`<div class="mac"><div class="mal">${MSH[i]}</div><div class="mav" style="color:${aC(ma)}">${ma.toFixed(1)}<span style="font-size:14px;font-weight:400">%</span></div><div class="mas2">MA%</div></div>`}).join('')}</div>
+    <div class="panel pf"><div class="ph"><span class="pt">MTTR · MTBF · MA% Summary</span></div><div class="ts"><table class="dt"><thead><tr><th>Machine</th><th>Failure Types</th><th class="nr">Days</th><th class="nr">Events</th><th class="nr">Fail DT (h)</th><th class="nr">Uptime (h)</th><th class="nr">MTTR</th><th class="nr">MTBF</th><th class="nr">MA%</th></tr></thead><tbody>${MS.map((m,i)=>{const s=summary[m],ftt=FT[m].join(', ');if(!s||s.totalEvents===0)return`<tr><td><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${MC[i]};margin-right:8px;vertical-align:middle"></span><span style="font-weight:500">${m}</span></td><td style="font-size:10px;color:var(--t3)">${ftt}</td><td colspan="7" style="text-align:center;color:var(--t3);font-size:11px">ไม่มีข้อมูล</td></tr>`;return`<tr><td><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${MC[i]};margin-right:8px;vertical-align:middle"></span><span style="font-weight:500">${m}</span></td><td><span class="pill" style="background:var(--bg-overlay);color:var(--t2)">${ftt}</span></td><td class="nr">${s.totalDays}</td><td class="nr">${s.totalEvents}</td><td class="nr">${s.totalFailDT.toFixed(1)}</td><td class="nr">${s.totalUptime.toFixed(1)}</td><td class="nr"><span style="color:${mTC(s.mttr)};font-weight:600;font-family:var(--fm)">${s.mttr.toFixed(2)}</span></td><td class="nr"><span style="color:${mBC(s.mtbf)};font-weight:600;font-family:var(--fm)">${s.mtbf.toFixed(2)}</span></td><td class="nr"><span style="color:${aC(s.ma)};font-weight:600;font-family:var(--fm)">${s.ma.toFixed(1)}%</span></td></tr>`}).join('')}</tbody></table></div></div>
+    <div class="g2"><div class="panel"><div class="ph"><span class="pt">MTTR Comparison</span><span class="pbadge">h/ev</span></div><div class="cw" style="height:210px"><canvas id="cma" role="img" aria-label="mttr">mttr</canvas></div></div><div class="panel"><div class="ph"><span class="pt">MTBF Comparison</span><span class="pbadge">h/ev</span></div><div class="cw" style="height:210px"><canvas id="cmb" role="img" aria-label="mtbf">mtbf</canvas></div></div></div>
+    <div class="sh">Daily Detail</div>
+    <div class="ifc"><span class="ifl">Machine:</span><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg><select id="smd">${MS.map(m=>`<option value="${m}" ${sM===m?'selected':''}>${m}</option>`).join('')}</select></div><span class="ftag">Failure: <strong>${ft.join(', ')}</strong></span></div>
+    ${dm.length>0?`<div class="g2"><div class="panel"><div class="ph"><span class="pt">MTTR Daily</span></div><div class="cw" style="height:190px"><canvas id="cmtd" role="img" aria-label="mttr d">mttr</canvas></div></div><div class="panel"><div class="ph"><span class="pt">MTBF Daily</span></div><div class="cw" style="height:190px"><canvas id="cmbd" role="img" aria-label="mtbf d">mtbf</canvas></div></div></div><div class="panel pf"><div class="ph"><span class="pt">MA% Daily — ${sM}</span></div><div class="cw" style="height:155px"><canvas id="cmad" role="img" aria-label="ma d">ma</canvas></div></div>`:''}
+    <div class="panel pf"><div class="ph"><span class="pt">Daily Table — ${sM}</span><span class="pbadge">${dm.length} days</span></div>${dm.length===0?`<div class="nd">ไม่มีข้อมูล Failure</div>`:`<div class="ts"><table class="dt"><thead><tr><th>Date</th><th class="nr">Events</th><th class="nr">Fail DT (h)</th><th class="nr">Uptime (h)</th><th class="nr">MTTR</th><th class="nr">MTBF</th><th class="nr">MA%</th></tr></thead><tbody>${dm.map(r=>`<tr><td style="font-weight:500;white-space:nowrap;font-family:var(--fm);font-size:11px">${fD(r.date)}</td><td class="nr">${r.events}</td><td class="nr">${r.failSMU.toFixed(2)}</td><td class="nr">${r.uptime.toFixed(2)}</td><td class="nr"><span style="color:${mTC(r.mttr)};font-weight:600;font-family:var(--fm)">${r.mttr.toFixed(2)}</span></td><td class="nr"><span style="color:${mBC(r.mtbf)};font-weight:600;font-family:var(--fm)">${r.mtbf.toFixed(2)}</span></td><td class="nr"><span style="color:${aC(r.ma)};font-weight:600;font-family:var(--fm)">${r.ma.toFixed(1)}%</span></td></tr>`).join('')}</tbody></table></div>`}</div>`;
+  document.getElementById('smd').addEventListener('change',e=>{sM=e.target.value;uMN();rMT()});
+  ['cma','cmb','cmtd','cmbd','cmad'].forEach(dc);
+  ch['cma']=new Chart(document.getElementById('cma'),{type:'bar',data:{labels:MSH,datasets:[{data:MS.map(m=>+(summary[m]?.mttr||0).toFixed(2)),backgroundColor:MC.map(c=>c+'bb'),borderColor:MC,borderWidth:1,borderRadius:5,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` MTTR: ${c.parsed.y.toFixed(2)} h/ev`,title:c=>[MS[c[0].dataIndex]]}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:11}}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:10}},title:{display:true,text:'h/event',color:TC2,font:{size:10}}}}}});
+  ch['cmb']=new Chart(document.getElementById('cmb'),{type:'bar',data:{labels:MSH,datasets:[{data:MS.map(m=>+(summary[m]?.mtbf||0).toFixed(2)),backgroundColor:MC.map(c=>c+'88'),borderColor:MC,borderWidth:1,borderRadius:5,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` MTBF: ${c.parsed.y.toFixed(2)} h/ev`,title:c=>[MS[c[0].dataIndex]]}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:11}}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:10}},title:{display:true,text:'h/event',color:TC2,font:{size:10}}}}}});
+  if(dm.length>0){const lbl=dm.map(r=>sD(r.date));ch['cmtd']=new Chart(document.getElementById('cmtd'),{type:'bar',data:{labels:lbl,datasets:[{data:dm.map(r=>+r.mttr.toFixed(2)),backgroundColor:mc+'bb',borderColor:mc,borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y.toFixed(2)} h`}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:10},maxRotation:45,autoSkip:dm.length>20}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:10}},title:{display:true,text:'h/ev',color:TC2,font:{size:10}}}}}});ch['cmbd']=new Chart(document.getElementById('cmbd'),{type:'bar',data:{labels:lbl,datasets:[{data:dm.map(r=>+r.mtbf.toFixed(2)),backgroundColor:'#22c87a88',borderColor:'#22c87a',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y.toFixed(2)} h`}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:10},maxRotation:45,autoSkip:dm.length>20}},y:{grid:{color:GC},border:{display:false},ticks:{color:TC2,font:{size:10}},title:{display:true,text:'h/ev',color:TC2,font:{size:10}}}}}});ch['cmad']=new Chart(document.getElementById('cmad'),{type:'line',data:{labels:lbl,datasets:[{data:dm.map(r=>+r.ma.toFixed(2)),borderColor:mc,backgroundColor:mc+'18',borderWidth:2,pointRadius:3,pointBackgroundColor:mc,tension:0.3,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` MA: ${c.parsed.y.toFixed(1)}%`}}},scales:{x:{grid:{display:false},ticks:{color:TC2,font:{size:10},maxRotation:45,autoSkip:dm.length>20}},y:{grid:{color:GC},border:{display:false},min:0,max:100,ticks:{color:TC2,font:{size:10},callback:v=>`${v}%`}}}}})}
+}
+function bPDF(gk){
+  const g=PG[gk],rdd=rd(),fS=dF?fD(dF):'ทั้งหมด',tS=dT?fD(dT):'ทั้งหมด',today=fD(new Date()),col=g.color,gma=cGMA(rdd,g.machines,g.failTypes),{daily,summary}=cMT(rdd);
+  function maC(v){return v>=95?'#0f6e56':v>=80?'#854f0b':'#a32d2d'}
+  function mC(v){return v<=2?'#0f6e56':v<=6?'#854f0b':'#a32d2d'}
+  function bC(v){return v>=18?'#0f6e56':v>=10?'#854f0b':'#a32d2d'}
+  function maCl(v){return v>=95?'rg':v>=80?'ry':'rr'}
+  function mtCl(v){return v<=2?'rg':v<=6?'ry':'rr'}
+  function mbCl(v){return v>=18?'rg':v>=10?'ry':'rr'}
+  const sig=`<div class="rsp"></div><div class="rsgb"><div class="rsb"><div class="rsr">ผู้นำเสนอ / Prepared by</div><div class="rsl"></div><div class="rsd">ชื่อ / Name: ........................................&nbsp;&nbsp; ตำแหน่ง: ........................&nbsp;&nbsp; วันที่: ..................</div></div><div class="rsb"><div class="rsr">ผู้รับรอง / Approved by</div><div class="rsl"></div><div class="rsd">ชื่อ / Name: ........................................&nbsp;&nbsp; ตำแหน่ง: ........................&nbsp;&nbsp; วันที่: ..................</div></div></div>`;
+  return g.machines.map(m=>{
+    const s=summary[m]||{totalFailDT:0,totalUptime:0,totalEvents:0,totalDays:0,mttr:0,mtbf:HRS,ma:100},mData=rdd.filter(r=>r.machine===m),totalDT=sS(mData),dr=(daily[m]||[]).filter(r=>r.events>0||r.allSMU>0),top3=mData.sort((a,b)=>b.smu-a.smu).slice(0,3),sg=g.machines.length>1;
+    return`<div class="rmp" style="--rc:${col}"><div class="rph"><div><div class="rph-t" style="color:${col}">${g.label}</div><div class="rph-s">${m} · Downtime Analysis Report</div></div><div class="rph-m">ช่วงวันที่: <strong>${fS}</strong> — <strong>${tS}</strong><br>Failure Types: <strong>${g.failTypes.join(', ')}</strong><br>พิมพ์: ${today}</div></div>
+    <div class="rkb"><div class="rkx ma"><div class="rkl">MA% — ${m}</div><div class="rkv ${maCl(s.ma)}" style="font-size:18pt;color:${maC(s.ma)}">${s.ma.toFixed(1)}<span style="font-size:9pt;font-weight:400">%</span></div></div>${sg?`<div class="rkx" style="border-left-color:#888 !important"><div class="rkl">MA% รวม ${g.label}</div><div class="rkv" style="font-size:18pt;color:${maC(gma.ma)}">${gma.ma.toFixed(1)}<span style="font-size:9pt;font-weight:400">%</span></div></div>`:''}<div class="rkx"><div class="rkl">MTTR</div><div class="rkv" style="color:${mC(s.mttr)}">${s.mttr.toFixed(2)}</div><div class="rku">h/event</div></div><div class="rkx"><div class="rkl">MTBF</div><div class="rkv" style="color:${bC(s.mtbf)}">${s.mtbf.toFixed(2)}</div><div class="rku">h/event</div></div><div class="rkx"><div class="rkl">Events</div><div class="rkv">${s.totalEvents}</div><div class="rku">ครั้ง</div></div><div class="rkx"><div class="rkl">Fail DT</div><div class="rkv">${s.totalFailDT.toFixed(1)}</div><div class="rku">hours</div></div><div class="rkx"><div class="rkl">Total DT</div><div class="rkv">${totalDT.toFixed(1)}</div><div class="rku">hours</div></div></div>
+    <div class="rs" style="border-bottom-color:${col} !important">MTTR · MTBF · MA% รายวัน</div>
+    <div class="rwrap">${dr.length===0?`<p style="font-size:8pt;color:#999;padding:4pt 0">ไม่มีข้อมูล Failure</p>`:`<table class="rtb"><thead><tr><th>วันที่</th><th class="rn">Events</th><th class="rn">Fail DT (h)</th><th class="rn">Uptime (h)</th><th class="rn">MTTR</th><th class="rn">MTBF</th><th class="rn">MA%</th></tr></thead><tbody>${dr.map(r=>`<tr><td style="white-space:nowrap">${fD(r.date)}</td><td class="rn">${r.events}</td><td class="rn">${r.failSMU.toFixed(2)}</td><td class="rn">${r.uptime.toFixed(2)}</td><td class="rn rb ${r.events>0?mtCl(r.mttr):''}">${r.events>0?r.mttr.toFixed(2):'—'}</td><td class="rn rb ${r.events>0?mbCl(r.mtbf):''}">${r.events>0?r.mtbf.toFixed(2):'—'}</td><td class="rn rb ${r.events>0?maCl(r.ma):''}">${r.events>0?r.ma.toFixed(1)+'%':'—'}</td></tr>`).join('')}</tbody></table>`}</div>
+    <div class="rs" style="border-bottom-color:${col} !important">3 อันดับ Downtime สูงสุด</div>
+    <div class="rwrap">${top3.length===0?`<p style="font-size:8pt;color:#999;padding:4pt 0">ไม่มีข้อมูล</p>`:`<table class="rtb"><thead><tr><th style="width:16pt">#</th><th>รายละเอียด</th><th style="width:52pt">วันที่</th><th style="width:28pt">ประเภท</th><th class="rn" style="width:34pt">ชั่วโมง</th></tr></thead><tbody>${top3.map((r,i)=>`<tr><td class="rb" style="color:${col}">${i+1}</td><td style="font-size:7pt">${r.detail||'—'}${r.mergedCount>1?` <span style="color:#534ab7">(×${r.mergedCount})</span>`:''}</td><td style="white-space:nowrap;font-size:7pt">${fD(r.date)}</td><td style="font-size:7pt">${r.type}</td><td class="rn rb">${r.smu.toFixed(1)}</td></tr>`).join('')}</tbody></table>`}</div>
+    ${sig}</div>`;
+  }).join('\n');
+}
+function printReport(k){document.getElementById('prh').innerHTML=bPDF(k);setTimeout(()=>window.print(),200)}
+function uMN(){const n=document.getElementById('mnav');if(!n)return;n.innerHTML=MS.map((m,i)=>`<button class="sb-item ${cV==='mttr'&&sM===m?'active':''}" onclick="gM('${m}')"><span class="sb-mdot" style="background:${MC[i]}"></span>${m}</button>`).join('')}
+function gM(m){sM=m;cV='mttr';document.getElementById('nav-ov').classList.remove('active');document.getElementById('nav-mt').classList.add('active');document.getElementById('bcc').textContent='MTTR / MTBF';document.getElementById('ovf').style.display='none';uMN();rMT()}
+function switchView(v){cV=v;document.getElementById('nav-ov').classList.toggle('active',v==='overview');document.getElementById('nav-mt').classList.toggle('active',v==='mttr');document.getElementById('bcc').textContent=v==='overview'?'Overview':'MTTR / MTBF';document.getElementById('ovf').style.display=v==='overview'?'flex':'none';uMN();if(v==='overview')rOV();else rMT()}
+function aDR(){const f=document.getElementById('df').value,t=document.getElementById('dt').value;dF=f?new Date(f):null;dT=t?new Date(t):null;if(dF)dF.setHours(0,0,0,0);if(dT)dT.setHours(23,59,59,999);if(cV==='overview')rOV();else rMT()}
+async function init(){
+  try{const r=await fetch(CSV);if(!r.ok)throw new Error('HTTP '+r.status);const txt=await r.text();const res=Papa.parse(txt,{header:true,skipEmptyLines:true});aM=mC(res.data.map(pR).filter(Boolean));const ads=aM.map(r=>r.date).filter(Boolean).sort((a,b)=>a-b);const mn=ads[0],mx=ads[ads.length-1];dF=mn?new Date(mn.getFullYear(),mn.getMonth(),mn.getDate()):null;dT=mx?new Date(mx.getFullYear(),mx.getMonth(),mx.getDate(),23,59,59,999):null;document.getElementById('df').value=tI(mn);document.getElementById('dt').value=tI(mx);const types=[...new Set(aM.map(r=>r.type))].filter(Boolean).sort();document.getElementById('sty').innerHTML=`<option value="all">All Types</option>${types.map(t=>`<option value="${t}">${t}</option>`).join('')}`;document.getElementById('sty').addEventListener('change',()=>{if(cV==='overview')rOV()});document.getElementById('df').addEventListener('change',aDR);document.getElementById('dt').addEventListener('change',aDR);uMN();rOV()}
+  catch(e){document.getElementById('ct').innerHTML=`<div class="err"><strong>ไม่สามารถดึงข้อมูลได้:</strong> ${e.message}<br><br>กรุณาตรวจสอบว่า Google Sheet ถูกตั้งค่า <strong>"Anyone with the link can view"</strong></div>`}
+}
+init();
+</script>
+</body>
+</html>
